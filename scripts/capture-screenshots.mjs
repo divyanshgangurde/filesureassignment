@@ -153,6 +153,14 @@ async function main() {
 
     await cdp.send('Page.enable', {}, sessionId);
     await cdp.send('Runtime.enable', {}, sessionId);
+    try {
+      await cdp.send('Browser.grantPermissions', {
+        origin: url,
+        permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+      });
+    } catch {
+      // Optional permission grant
+    }
 
     async function setViewport(width, height, mobile = false) {
       await cdp.send(
@@ -160,7 +168,7 @@ async function main() {
         { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile },
         sessionId
       );
-      await delay(120);
+      await delay(140);
     }
 
     async function evalJS(expr) {
@@ -175,8 +183,16 @@ async function main() {
       return res.result.value;
     }
 
-    async function snap(filename) {
-      await delay(260);
+    async function moveMouse(x, y) {
+      await cdp.send(
+        'Input.dispatchMouseEvent',
+        { type: 'mouseMoved', x, y, button: 'none' },
+        sessionId
+      );
+    }
+
+    async function snap(filename, waitMs = 340) {
+      await delay(waitMs);
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);
       const outPath = path.join(OUT_DIR, filename);
       fs.writeFileSync(outPath, Buffer.from(data, 'base64'));
@@ -186,7 +202,6 @@ async function main() {
     async function navigateFresh() {
       await cdp.send('Page.navigate', { url }, sessionId);
       await delay(500);
-      // Wait for CSV to finish loading (sample-count visible, loading hidden)
       for (let i = 0; i < 30; i++) {
         const ready = await evalJS(
           `!document.getElementById('loading-state') || document.getElementById('loading-state').hidden`
@@ -202,7 +217,8 @@ async function main() {
         input.value = ${JSON.stringify(query)};
         document.getElementById('search-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       })()`);
-      await delay(260);
+      // Wait for brief shimmer (150ms) + card stagger entrance (300ms+)
+      await delay(720);
     }
 
     async function checkOverflow(label) {
@@ -220,7 +236,6 @@ async function main() {
     await checkOverflow('phone-start 390x844');
     await snap('phone-start.png');
 
-    // Quick 360x800 check: search box visible above fold?
     await setViewport(360, 800, true);
     const searchRect = await evalJS(`(() => {
       const r = document.getElementById('search-submit').getBoundingClientRect();
@@ -229,98 +244,169 @@ async function main() {
     console.log(`360x800 start Search button bottom=${searchRect.bottom}px / ${searchRect.innerH}px`);
     await checkOverflow('phone-start 360x800');
 
-    // 320px overflow check
     await setViewport(320, 640, true);
     await checkOverflow('phone-start 320x640');
 
     await setViewport(390, 844, true);
     await submitSearch('Manthan Logistics');
     await checkOverflow('phone-results Manthan Logistics');
-    await snap('phone-results.png');
+    await snap('phone-results.png', 180);
 
-    // Verify sticky compact search bar after scrolling past header/hero
+    // Sticky compact bar after scrolling
     await evalJS(`window.scrollTo(0, 420)`);
-    await delay(120);
+    await delay(140);
     const phoneSticky = await evalJS(`Math.round(document.getElementById('search-section').getBoundingClientRect().top)`);
     console.log(`Sticky compact search check [phone scrolled 420px]: top=${phoneSticky}px`);
-    await snap('phone-sticky.png');
+    await snap('phone-sticky.png', 160);
     await evalJS(`window.scrollTo(0, 0)`);
     await delay(100);
 
-    // Open detail for Telangana card with former name
+    // Detail screen
     await evalJS(`(() => {
       const card = Array.from(document.querySelectorAll('.company-card')).find(el => el.dataset.cin === 'U16488TG1997PTC100685');
       if (card) card.querySelector('.card-name-btn').click();
     })()`);
-    await snap('phone-detail.png');
+    await snap('phone-detail.png', 320);
 
-    // Close detail, run close spelling & filter sheet checks
     await evalJS(`document.getElementById('detail-back-btn').click()`);
-    await delay(150);
-    await submitSearch('Yashodip Agro');
-    await snap('phone-close-spelling.png');
+    await delay(160);
 
+    // Former-name result on phone
+    await submitSearch('Manthan Steels');
+    await snap('phone-former-name.png', 180);
+
+    // Close spelling on phone
+    await submitSearch('Yashodip Agro');
+    await snap('phone-close-spelling.png', 180);
+
+    // Filter bottom sheet animated open
     await evalJS(`document.getElementById('mobile-status-btn').click()`);
-    await snap('phone-filter-sheet.png');
+    await snap('phone-filter-sheet.png', 320);
     await evalJS(`document.getElementById('sheet-close-btn').click()`);
-    await delay(150);
+    await delay(280);
 
     // No-match on phone
     await submitSearch('zzqx traders');
-    await snap('phone-no-match.png');
+    await snap('phone-no-match.png', 180);
 
     // ---- LAPTOP SCREENSHOTS (1440x900) ----
     await setViewport(1440, 900, false);
     await navigateFresh();
     await checkOverflow('laptop-start 1440x900');
-    await snap('laptop-start.png');
+    await snap('laptop-start.png', 260);
 
+    // Real pointer hover over hero background + input focus glow + chip hover
+    for (let step = 0; step < 6; step++) {
+      await moveMouse(260 + step * 110, 190 + step * 16);
+      await delay(60);
+    }
+    await evalJS(`document.getElementById('search-input').focus()`);
+    await delay(420);
+    const heroVars = await evalJS(`(() => {
+      const s = document.getElementById('search-section');
+      const bg = getComputedStyle(document.getElementById('hero-bg')).transform;
+      const card = getComputedStyle(document.querySelector('.info-card')).transform;
+      const glow = getComputedStyle(document.getElementById('hero-glow')).opacity;
+      const panelShadow = getComputedStyle(document.getElementById('search-panel')).boxShadow;
+      return {
+        glowOpacity: glow,
+        mx: s.style.getPropertyValue('--hero-mx'),
+        my: s.style.getPropertyValue('--hero-my'),
+        px: s.style.getPropertyValue('--px'),
+        py: s.style.getPropertyValue('--py'),
+        bgTransform: bg,
+        cardTransform: card,
+        hasGlowShadow: panelShadow.includes('rgba(156, 79, 174') || panelShadow.includes('156, 79, 174'),
+      };
+    })()`);
+    console.log('Hero animation check:', JSON.stringify(heroVars));
+
+    // Also hover over first example chip to verify chip lift
+    const chipBox = await evalJS(`(() => {
+      const r = document.querySelector('.example-chip .chip-pill').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await moveMouse(chipBox.x, chipBox.y);
+    await delay(240);
+    const chipTransform = await evalJS(`getComputedStyle(document.querySelector('.example-chip .chip-pill')).transform`);
+    console.log('Chip hover transform:', chipTransform);
+    await snap('laptop-hero-hover.png', 180);
+
+    // Search results on laptop + hover first card
     await submitSearch('Harbourly Electricals Limited');
     await checkOverflow('laptop-results Harbourly Electricals Limited');
-    await snap('laptop-results.png');
 
-    // Verify sticky compact search bar on laptop after scrolling
+    // Sticky check on laptop
     await evalJS(`window.scrollTo(0, 320)`);
-    await delay(120);
+    await delay(140);
     const laptopSticky = await evalJS(`Math.round(document.getElementById('search-section').getBoundingClientRect().top)`);
     console.log(`Sticky compact search check [laptop scrolled 320px]: top=${laptopSticky}px`);
     await evalJS(`window.scrollTo(0, 0)`);
     await delay(100);
 
-    // Open detail panel on laptop
-    await evalJS(`(() => {
-      const firstBtn = document.querySelector('.company-card .card-name-btn');
-      if (firstBtn) firstBtn.click();
+    const cardBox = await evalJS(`(() => {
+      const r = document.querySelector('.company-card').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
-    await checkOverflow('laptop-detail 1440x900');
-    await snap('laptop-detail.png');
+    await moveMouse(cardBox.x, cardBox.y);
+    await delay(240);
+    const cardHoverTransform = await evalJS(`getComputedStyle(document.querySelector('.company-card')).transform`);
+    const cardBeforeOpacity = await evalJS(`getComputedStyle(document.querySelector('.company-card'), '::before').opacity`);
+    console.log(`Card hover transform=${cardHoverTransform}, accentBarOpacity=${cardBeforeOpacity}`);
+    await snap('laptop-results.png', 160);
 
-    // Filters active: Manthan Logistics + Telangana + Active -> 2 of 7
+    // Detail panel open on laptop
+    await evalJS(`document.querySelector('.company-card .card-name-btn').click()`);
+    await checkOverflow('laptop-detail 1440x900');
+    await snap('laptop-detail.png', 320);
+
+    // Filters active: Manthan Logistics + Telangana + Active
     await evalJS(`document.querySelector('#detail-panel .icon-btn')?.click()`);
     await submitSearch('Manthan Logistics');
     await evalJS(`(() => {
-      const tel = document.querySelector('#desktop-state-options input[value="Telangana"]');
-      if (tel) { tel.click(); }
-      const act = document.querySelector('#desktop-status-options input[value="Active"]');
-      if (act) { act.click(); }
+      document.querySelector('#desktop-state-options input[value="Telangana"]')?.click();
+      document.querySelector('#desktop-status-options input[value="Active"]')?.click();
     })()`);
-    await delay(200);
-    await snap('laptop-filters.png');
+    await snap('laptop-filters.png', 280);
+
+    // Copy button micro-interaction check
+    const copyState = await evalJS(`(async () => {
+      const btn = document.querySelector('.company-card .copy-btn');
+      btn.click();
+      await new Promise(r => setTimeout(r, 120));
+      return { classes: btn.className, text: btn.textContent.trim() };
+    })()`);
+    console.log('Copy micro-interaction check:', JSON.stringify(copyState));
 
     // Clear filters and run no-match on laptop
     await evalJS(`document.getElementById('sidebar-clear-btn')?.click()`);
-    await delay(150);
+    await delay(160);
     await submitSearch('zzqx traders');
-    await snap('laptop-no-match.png');
+    await snap('laptop-no-match.png', 180);
 
     // 1024x768 check with results + detail open
     await setViewport(1024, 768, false);
     await submitSearch('Manthan Logistics');
-    await evalJS(`(() => {
-      const firstBtn = document.querySelector('.company-card .card-name-btn');
-      if (firstBtn) firstBtn.click();
-    })()`);
+    await evalJS(`document.querySelector('.company-card .card-name-btn')?.click()`);
+    await delay(260);
     await checkOverflow('laptop-detail 1024x768');
+
+    // Reduced-motion check
+    await cdp.send(
+      'Emulation.setEmulatedMedia',
+      { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] },
+      sessionId
+    );
+    await setViewport(1440, 900, false);
+    await navigateFresh();
+    await moveMouse(900, 300);
+    await delay(180);
+    const reducedCheck = await evalJS(`({
+      glowOpacity: getComputedStyle(document.getElementById('hero-glow')).opacity,
+      bgTransform: getComputedStyle(document.getElementById('hero-bg')).transform,
+      btnTransition: getComputedStyle(document.getElementById('search-submit')).transitionDuration,
+    })`);
+    console.log('Reduced motion check:', JSON.stringify(reducedCheck));
 
     console.log(`\nConsole errors: ${cdp.consoleErrors.length}`);
     console.log(`Page errors: ${cdp.pageErrors.length}`);
@@ -329,14 +415,12 @@ async function main() {
 
     cdp.close();
   } finally {
-    if (browser?.proc) {
-      browser.proc.kill('SIGTERM');
-    }
+    if (browser?.proc) browser.proc.kill('SIGTERM');
     if (browser?.userDataDir) {
       try {
         fs.rmSync(browser.userDataDir, { recursive: true, force: true });
       } catch {
-        // Windows may briefly hold lock
+        // ignore transient Windows lock
       }
     }
     server.close();

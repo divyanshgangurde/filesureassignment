@@ -11,7 +11,14 @@ import {
 const PAGE_SIZE = 20;
 const DEBOUNCE_MS = 150;
 const COPY_RESET_MS = 1500;
+const SEARCH_SHIMMER_MS = 150;
+const MAX_STAGGER_CARDS = 10;
+const SHEET_CLOSE_MS = 220;
+const CHIP_EXIT_MS = 140;
+
 const DESKTOP_MQ = window.matchMedia('(min-width: 900px)');
+const REDUCED_MOTION_MQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+const HOVER_MQ = window.matchMedia('(hover: hover) and (pointer: fine)');
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -20,10 +27,12 @@ const state = {
   companies: [],
   allStates: [],
   loading: true,
+  searching: false,
   loadError: false,
   query: '',
   selectedStates: new Set(),
   selectedStatuses: new Set(),
+  lastChipKeys: new Set(),
   visibleCount: PAGE_SIZE,
   lastSearch: null,
   selectedCompanyNumber: null,
@@ -36,11 +45,16 @@ const state = {
 };
 
 let debounceTimer = null;
+let shimmerTimer = null;
+let sheetCloseTimer = null;
+let heroController = null;
 
 // DOM references
 const dom = {
   brandHomeLink: document.getElementById('brand-home-link'),
   searchSection: document.getElementById('search-section'),
+  heroBg: document.getElementById('hero-bg'),
+  heroCanvas: document.getElementById('hero-canvas'),
   searchForm: document.getElementById('search-form'),
   searchInput: document.getElementById('search-input'),
   clearBtn: document.getElementById('clear-btn'),
@@ -84,6 +98,278 @@ const dom = {
   sheetApplyBtn: document.getElementById('sheet-apply-btn'),
   liveRegion: document.getElementById('live-region'),
 };
+
+function prefersReducedMotion() {
+  return REDUCED_MOTION_MQ.matches;
+}
+
+// ---------------- Interactive Hero Background (Canvas + Parallax) ----------------
+
+function initHeroBackground() {
+  const section = dom.searchSection;
+  const bg = dom.heroBg;
+  const canvas = dom.heroCanvas;
+  if (!section || !bg || !canvas) return null;
+
+  let ctx;
+  try {
+    ctx = canvas.getContext('2d');
+  } catch {
+    return null;
+  }
+  if (!ctx) return null;
+
+  bg.classList.add('has-canvas');
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let marks = [];
+  let rafId = 0;
+  let running = false;
+
+  const pointer = {
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
+    active: false,
+    strength: 0,
+    tStrength: 0,
+    nx: 0,
+    ny: 0,
+    tnx: 0,
+    tny: 0,
+  };
+
+  function hash(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  function buildGrid() {
+    const spacing = width >= 900 ? 38 : 34;
+    marks = [];
+    const cols = Math.ceil(width / spacing) + 1;
+    const rows = Math.ceil(height / spacing) + 1;
+    const offsetX = (width - (cols - 1) * spacing) / 2;
+    const offsetY = (height - (rows - 1) * spacing) / 2;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const seed = hash(r * 97 + c * 31);
+        const isStar = seed > 0.84;
+        marks.push({
+          x: offsetX + c * spacing,
+          y: offsetY + r * spacing,
+          isStar,
+          phase: seed * Math.PI * 2,
+          baseSize: isStar ? 5.2 : 4.2,
+          baseAlpha: isStar ? 0.11 : 0.08,
+        });
+      }
+    }
+  }
+
+  function resize() {
+    const rect = bg.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = rect.width;
+    height = rect.height;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (!pointer.active) {
+      pointer.x = pointer.tx = width * 0.5;
+      pointer.y = pointer.ty = height * 0.42;
+    }
+    buildGrid();
+    draw(performance.now());
+  }
+
+  function drawMark(x, y, size, isStar, alpha, colorRgb) {
+    ctx.strokeStyle = `rgba(${colorRgb}, ${alpha.toFixed(3)})`;
+    ctx.fillStyle = `rgba(${colorRgb}, ${(alpha * 0.9).toFixed(3)})`;
+    ctx.lineCap = 'round';
+
+    if (isStar) {
+      // Crisp 4-point sparkle star
+      const inner = size * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(x, y - size);
+      ctx.quadraticCurveTo(x + inner, y - inner, x + size, y);
+      ctx.quadraticCurveTo(x + inner, y + inner, x, y + size);
+      ctx.quadraticCurveTo(x - inner, y + inner, x - size, y);
+      ctx.quadraticCurveTo(x - inner, y - inner, x, y - size);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.lineWidth = size > 5 ? 1.85 : 1.45;
+      ctx.beginPath();
+      ctx.moveTo(x - size, y);
+      ctx.lineTo(x + size, y);
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x, y + size);
+      ctx.stroke();
+    }
+  }
+
+  function draw(now) {
+    if (!width || !height) return;
+    ctx.clearRect(0, 0, width, height);
+
+    const reduced = prefersReducedMotion();
+    const t = now * 0.001;
+    const canHover = HOVER_MQ.matches;
+    const radius = width >= 900 ? 190 : 140;
+
+    // Gentle idle focal point for touch / resting state
+    const idleX = width * (0.5 + Math.sin(t * 0.35) * 0.26);
+    const idleY = height * (0.45 + Math.cos(t * 0.27) * 0.18);
+
+    const fx = pointer.strength > 0.02 ? pointer.x : idleX;
+    const fy = pointer.strength > 0.02 ? pointer.y : idleY;
+
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      let alpha = m.baseAlpha;
+      let size = m.baseSize;
+      let color = '156, 79, 174'; // #9C4FAE
+
+      if (!reduced) {
+        const dx = m.x - fx;
+        const dy = m.y - fy;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < radius) {
+          const proximity = 1 - dist / radius;
+          const eased = proximity * proximity;
+          if (pointer.strength > 0.02 && canHover) {
+            alpha += eased * 0.42 * pointer.strength;
+            size += eased * 2.6 * pointer.strength;
+            color = proximity > 0.45 ? '132, 62, 150' : '156, 79, 174';
+          } else {
+            // Subtle idle shimmer wave on touch/unhovered hero
+            alpha += eased * 0.14;
+            size += eased * 0.9;
+          }
+        }
+
+        // Very gentle ambient breathing on sparse star marks
+        if (m.isStar) {
+          alpha += (Math.sin(t * 1.15 + m.phase) * 0.5 + 0.5) * 0.07;
+        }
+      }
+
+      drawMark(m.x, m.y, size, m.isStar, Math.min(alpha, 0.58), color);
+    }
+  }
+
+  function tick(now) {
+    if (!running) return;
+    if (!section.classList.contains('is-hero') || document.hidden || prefersReducedMotion()) {
+      running = false;
+      rafId = 0;
+      return;
+    }
+
+    // Smooth lerp for pointer glow & parallax
+    pointer.x += (pointer.tx - pointer.x) * 0.14;
+    pointer.y += (pointer.ty - pointer.y) * 0.14;
+    pointer.strength += (pointer.tStrength - pointer.strength) * 0.12;
+    pointer.nx += (pointer.tnx - pointer.nx) * 0.1;
+    pointer.ny += (pointer.tny - pointer.ny) * 0.1;
+
+    if (HOVER_MQ.matches) {
+      section.style.setProperty('--hero-mx', `${pointer.x.toFixed(1)}px`);
+      section.style.setProperty('--hero-my', `${pointer.y.toFixed(1)}px`);
+      section.style.setProperty('--hero-glow-o', (pointer.strength * 0.85).toFixed(3));
+      section.style.setProperty('--px', pointer.nx.toFixed(4));
+      section.style.setProperty('--py', pointer.ny.toFixed(4));
+    }
+
+    draw(now);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    if (prefersReducedMotion()) {
+      resetVars();
+      draw(performance.now());
+      return;
+    }
+    if (!running && section.classList.contains('is-hero') && !document.hidden) {
+      running = true;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+
+  function stop() {
+    running = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function resetVars() {
+    section.style.setProperty('--hero-glow-o', '0');
+    section.style.setProperty('--px', '0');
+    section.style.setProperty('--py', '0');
+  }
+
+  function onPointerMove(event) {
+    if (!HOVER_MQ.matches || prefersReducedMotion() || !section.classList.contains('is-hero')) return;
+    const rect = bg.getBoundingClientRect();
+    pointer.tx = event.clientX - rect.left;
+    pointer.ty = event.clientY - rect.top;
+    pointer.active = true;
+    pointer.tStrength = 1;
+    pointer.tnx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width - 0.5) * 2));
+    pointer.tny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height - 0.5) * 2));
+    start();
+  }
+
+  function onPointerLeave() {
+    pointer.tStrength = 0;
+    pointer.tnx = 0;
+    pointer.tny = 0;
+  }
+
+  section.addEventListener('pointermove', onPointerMove, { passive: true });
+  section.addEventListener('pointerleave', onPointerLeave, { passive: true });
+  window.addEventListener('resize', resize, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else start();
+  });
+  REDUCED_MOTION_MQ.addEventListener('change', () => {
+    if (prefersReducedMotion()) {
+      stop();
+      resetVars();
+      draw(performance.now());
+    } else {
+      start();
+    }
+  });
+
+  resize();
+  start();
+
+  return {
+    sync() {
+      if (section.classList.contains('is-hero')) {
+        resize();
+        start();
+      } else {
+        stop();
+        resetVars();
+      }
+    },
+  };
+}
 
 // ---------------- SVG Icon Builders (safe, no innerHTML) ----------------
 
@@ -216,7 +502,6 @@ function appendHighlighted(container, text, item, field) {
     return;
   }
 
-  // Name or former name highlighting
   const tokens = [];
   const wordRe = /[\p{L}\p{N}]+/gu;
   let m;
@@ -225,16 +510,12 @@ function appendHighlighted(container, text, item, field) {
   }
 
   const ranges = [];
-
-  // Check exact / prefix word matches
   const lastTerm = terms[terms.length - 1];
   const termSet = new Set(terms);
 
   for (const tok of tokens) {
     if (item.isClose) {
-      if (termSet.has(tok.lower)) {
-        ranges.push([tok.start, tok.end]);
-      }
+      if (termSet.has(tok.lower)) ranges.push([tok.start, tok.end]);
     } else if (termSet.has(tok.lower)) {
       ranges.push([tok.start, tok.end]);
     } else if (item.isPrefixLast && lastTerm && tok.lower.startsWith(lastTerm)) {
@@ -255,7 +536,6 @@ function appendHighlighted(container, text, item, field) {
     }
     const idx = joined.indexOf(joinedTerm);
     if (idx !== -1) {
-      // Group contiguous original positions into highlight spans
       const endIdx = idx + joinedTerm.length - 1;
       let segStart = map[idx];
       let segEnd = segStart + 1;
@@ -278,7 +558,6 @@ function appendHighlighted(container, text, item, field) {
     return;
   }
 
-  // Sort and merge overlapping ranges
   ranges.sort((a, b) => a[0] - b[0]);
   const merged = [ranges[0]];
   for (let i = 1; i < ranges.length; i++) {
@@ -310,7 +589,6 @@ function appendHighlighted(container, text, item, field) {
 
 function announce(message) {
   dom.liveRegion.textContent = '';
-  // Force screen readers to notice identical repeated announcements
   requestAnimationFrame(() => {
     dom.liveRegion.textContent = message;
   });
@@ -331,7 +609,7 @@ async function loadCompanies() {
     state.allStates = getUniqueStates(state.companies);
     state.loading = false;
     state.loadError = false;
-    renderCurrentState({ animateResults: false, shouldAnnounce: false });
+    renderCurrentState({ mode: 'none', shouldAnnounce: false });
   } catch {
     state.loading = false;
     state.loadError = true;
@@ -341,11 +619,13 @@ async function loadCompanies() {
 }
 
 function renderLoadState() {
-  if (state.loading) {
+  if (state.loading || state.searching) {
     dom.workspaceSection.hidden = false;
     dom.loadingState.hidden = false;
     dom.errorState.hidden = true;
-    dom.mobileFilterBar.hidden = true;
+    if (state.loading) {
+      dom.mobileFilterBar.hidden = true;
+    }
     dom.resultsToolbar.hidden = true;
     dom.closeBanner.hidden = true;
     dom.filteredEmptyState.hidden = true;
@@ -375,17 +655,43 @@ function renderLoadState() {
 
 // ---------------- Search Execution ----------------
 
-function runSearch(rawQuery, { animateResults = false, shouldAnnounce = true, resetPage = true } = {}) {
+function runSearch(rawQuery, { mode = 'none', shouldAnnounce = true, resetPage = true, showBriefLoading = false } = {}) {
+  window.clearTimeout(shimmerTimer);
   state.query = rawQuery;
   if (resetPage) {
     state.visibleCount = PAGE_SIZE;
   }
   updateClearButton();
-  renderCurrentState({ animateResults, shouldAnnounce });
+
+  const trimmed = String(rawQuery ?? '').trim();
+  const shouldShimmer =
+    showBriefLoading &&
+    trimmed.length >= 2 &&
+    !prefersReducedMotion() &&
+    !state.loading &&
+    !state.loadError;
+
+  if (shouldShimmer) {
+    // Transition hero -> compact bar immediately and show brief skeleton shimmer
+    dom.searchSection.classList.remove('is-hero');
+    dom.searchSection.classList.add('is-compact');
+    if (heroController) heroController.sync();
+
+    state.searching = true;
+    renderLoadState();
+    shimmerTimer = window.setTimeout(() => {
+      state.searching = false;
+      renderCurrentState({ mode: 'enter', shouldAnnounce });
+    }, SEARCH_SHIMMER_MS);
+    return;
+  }
+
+  state.searching = false;
+  renderCurrentState({ mode, shouldAnnounce });
 }
 
-function renderCurrentState({ animateResults = false, shouldAnnounce = true } = {}) {
-  if (state.loading || state.loadError) {
+function renderCurrentState({ mode = 'none', shouldAnnounce = true } = {}) {
+  if (state.loading || state.loadError || state.searching) {
     renderLoadState();
     return;
   }
@@ -396,13 +702,11 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
   });
   state.lastSearch = result;
 
-  // Update helper message (1 char, suffix only, over 100 chars)
   renderHelper(result);
 
   const isStart = result.status === 'start' || result.status === 'too_short' || result.status === 'suffix_only';
 
   if (isStart) {
-    // Keep hero view
     dom.searchSection.classList.add('is-hero');
     dom.searchSection.classList.remove('is-compact');
     dom.workspaceSection.hidden = true;
@@ -410,6 +714,7 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
     dom.errorState.hidden = true;
     closeDetail({ restoreFocus: false });
     state.wasOnStart = true;
+    if (heroController) heroController.sync();
 
     if (shouldAnnounce) {
       if (result.status === 'too_short') announce('Type at least 2 characters');
@@ -418,22 +723,21 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
     return;
   }
 
-  // Transition hero -> compact sticky bar
   const leavingStart = state.wasOnStart;
   state.wasOnStart = false;
   dom.searchSection.classList.remove('is-hero');
   dom.searchSection.classList.add('is-compact');
+  if (heroController) heroController.sync();
+
   dom.workspaceSection.hidden = false;
   dom.loadingState.hidden = true;
   dom.errorState.hidden = true;
   dom.mobileFilterBar.hidden = false;
 
-  // Render filters and active chips
   renderFilterTriggers();
   renderDesktopFilters(result.facets);
   renderActiveFilterChips();
 
-  // Reset state boxes
   dom.closeBanner.hidden = true;
   dom.filteredEmptyState.hidden = true;
   dom.noMatchState.hidden = true;
@@ -452,11 +756,9 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
   if (result.status === 'no_match') {
     dom.noMatchState.hidden = false;
     dom.noMatchMsg.textContent =
-      `No company matches “${result.displayQuery}”. Try fewer words or the company number. This prototype holds only 600 made-up companies.`;
+      `No company matches “${result.displayQuery}”. Try fewer words or the company number. This dataset contains 600 sample companies.`;
     closeDetail({ restoreFocus: false });
-    if (shouldAnnounce) {
-      announce(`No company matches ${result.displayQuery}.`);
-    }
+    if (shouldAnnounce) announce(`No company matches ${result.displayQuery}.`);
     return;
   }
 
@@ -464,13 +766,10 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
     dom.filteredEmptyState.hidden = false;
     dom.filteredEmptyMsg.textContent = `0 here, ${result.totalUnfiltered} without filters.`;
     closeDetail({ restoreFocus: false });
-    if (shouldAnnounce) {
-      announce(`0 here, ${result.totalUnfiltered} without filters.`);
-    }
+    if (shouldAnnounce) announce(`0 here, ${result.totalUnfiltered} without filters.`);
     return;
   }
 
-  // Results state
   dom.resultsToolbar.hidden = false;
   dom.resultsCount.textContent = formatResultsCount(result);
 
@@ -478,23 +777,14 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
     dom.closeBanner.hidden = false;
   }
 
+  const effectiveMode = leavingStart && mode === 'none' ? 'enter' : mode;
   const slice = result.filteredResults.slice(0, state.visibleCount);
   const frag = document.createDocumentFragment();
-  for (const item of slice) {
-    frag.appendChild(createResultCard(item));
+  for (let i = 0; i < slice.length; i++) {
+    frag.appendChild(createResultCard(slice[i], i, effectiveMode));
   }
   dom.resultsList.appendChild(frag);
 
-  // Trigger fade-in only on Enter, chip tap, or leaving the start screen
-  if (animateResults || leavingStart) {
-    dom.resultsList.classList.remove('is-entering');
-    void dom.resultsList.offsetWidth;
-    dom.resultsList.classList.add('is-entering');
-  } else {
-    dom.resultsList.classList.remove('is-entering');
-  }
-
-  // Show more button
   const remaining = result.totalFiltered - slice.length;
   if (remaining > 0) {
     dom.showMoreWrap.hidden = false;
@@ -502,7 +792,6 @@ function renderCurrentState({ animateResults = false, shouldAnnounce = true } = 
     dom.showMoreBtn.textContent = `Show more (${nextBatch} of ${remaining} remaining)`;
   }
 
-  // Keep open detail valid if still in results
   if (state.selectedCompanyNumber) {
     const stillThere = result.filteredResults.find(
       (r) => r.company.company_number === state.selectedCompanyNumber
@@ -551,7 +840,9 @@ function formatResultsCount(result) {
 }
 
 function updateClearButton() {
-  dom.clearBtn.hidden = dom.searchInput.value.length === 0;
+  const hasText = dom.searchInput.value.length > 0;
+  dom.clearBtn.classList.toggle('is-visible', hasText);
+  dom.clearBtn.setAttribute('tabindex', hasText ? '0' : '-1');
 }
 
 // ---------------- Result Cards ----------------
@@ -634,9 +925,20 @@ async function copyText(text) {
   }
 }
 
-function createResultCard(item) {
+function createResultCard(item, index, mode) {
   const c = item.company;
   const li = document.createElement('li');
+  li.className = 'result-item';
+  // Apply staggered entrance on <li> wrapper so <article>:hover lift is never blocked by fill-mode
+  if (!prefersReducedMotion()) {
+    if (mode === 'enter' && index < MAX_STAGGER_CARDS) {
+      li.classList.add('card-enter');
+      li.style.setProperty('--i', String(index));
+    } else if (mode === 'filter') {
+      li.classList.add('card-filter-fade');
+    }
+  }
+
   const article = document.createElement('article');
   article.className = 'company-card';
   article.dataset.cin = c.company_number;
@@ -647,7 +949,6 @@ function createResultCard(item) {
   const grid = document.createElement('div');
   grid.className = 'card-grid-desktop';
 
-  // Left column: 1. Name + status pill, 2. Match label, 3. State · date · type
   const colLeft = document.createElement('div');
   colLeft.className = 'card-col-left';
 
@@ -686,7 +987,6 @@ function createResultCard(item) {
   metaLine.textContent = metaParts.join(' · ');
   colLeft.appendChild(metaLine);
 
-  // Right column: 4. CIN + Copy, 5. Paid-up capital
   const colRight = document.createElement('div');
   colRight.className = 'card-col-right';
 
@@ -710,7 +1010,6 @@ function createResultCard(item) {
   grid.appendChild(colLeft);
   grid.appendChild(colRight);
 
-  // Bottom full-width: 6. Formerly, 7. Similar name in this state
   if (c.old_name || c.similarInState > 0) {
     const colBottom = document.createElement('div');
     colBottom.className = 'card-col-bottom';
@@ -741,10 +1040,8 @@ function createResultCard(item) {
 
   article.appendChild(grid);
 
-  // Entire card clickable to open detail (Copy button stops propagation)
   article.addEventListener('click', (event) => {
     if (event.target.closest('.copy-btn')) return;
-    // Allow text selection without accidentally opening detail
     const sel = window.getSelection();
     if (sel && sel.toString().length > 0) return;
     openDetail(c, nameBtn);
@@ -754,7 +1051,7 @@ function createResultCard(item) {
   return li;
 }
 
-// ---------------- Filters (Desktop + Mobile Sheet) ----------------
+// ---------------- Filters (Desktop + Mobile Animated Sheet) ----------------
 
 function renderFilterTriggers() {
   const sCount = state.selectedStates.size;
@@ -778,7 +1075,7 @@ function renderDesktopFilters(facets) {
         if (checked) state.selectedStatuses.add(statusValue);
         else state.selectedStatuses.delete(statusValue);
         state.visibleCount = PAGE_SIZE;
-        renderCurrentState({ animateResults: false, shouldAnnounce: true });
+        renderCurrentState({ mode: 'filter', shouldAnnounce: true });
       })
     );
   }
@@ -791,7 +1088,7 @@ function renderDesktopFilters(facets) {
         if (checked) state.selectedStates.add(stateValue);
         else state.selectedStates.delete(stateValue);
         state.visibleCount = PAGE_SIZE;
-        renderCurrentState({ animateResults: false, shouldAnnounce: true });
+        renderCurrentState({ mode: 'filter', shouldAnnounce: true });
       })
     );
   }
@@ -832,26 +1129,37 @@ function renderActiveFilterChips() {
   const hasFilters = state.selectedStates.size > 0 || state.selectedStatuses.size > 0;
   dom.activeFilters.hidden = !hasFilters;
   dom.activeFilters.textContent = '';
-  if (!hasFilters) return;
+
+  const nextKeys = new Set();
+  if (!hasFilters) {
+    state.lastChipKeys = nextKeys;
+    return;
+  }
 
   for (const s of state.selectedStates) {
+    const key = `state:${s}`;
+    nextKeys.add(key);
     dom.activeFilters.appendChild(
-      createActiveChip(s, () => {
+      createActiveChip(s, !state.lastChipKeys.has(key), () => {
         state.selectedStates.delete(s);
         state.visibleCount = PAGE_SIZE;
-        renderCurrentState({ animateResults: false, shouldAnnounce: true });
+        renderCurrentState({ mode: 'filter', shouldAnnounce: true });
       })
     );
   }
   for (const st of state.selectedStatuses) {
+    const key = `status:${st}`;
+    nextKeys.add(key);
     dom.activeFilters.appendChild(
-      createActiveChip(st, () => {
+      createActiveChip(st, !state.lastChipKeys.has(key), () => {
         state.selectedStatuses.delete(st);
         state.visibleCount = PAGE_SIZE;
-        renderCurrentState({ animateResults: false, shouldAnnounce: true });
+        renderCurrentState({ mode: 'filter', shouldAnnounce: true });
       })
     );
   }
+
+  state.lastChipKeys = nextKeys;
 
   const clearAll = document.createElement('button');
   clearAll.type = 'button';
@@ -861,10 +1169,10 @@ function renderActiveFilterChips() {
   dom.activeFilters.appendChild(clearAll);
 }
 
-function createActiveChip(label, onRemove) {
+function createActiveChip(label, isNew, onRemove) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'active-chip';
+  btn.className = isNew && !prefersReducedMotion() ? 'active-chip is-entering' : 'active-chip';
   btn.setAttribute('aria-label', `Remove filter ${label}`);
   btn.appendChild(document.createTextNode(label));
 
@@ -873,7 +1181,15 @@ function createActiveChip(label, onRemove) {
   xWrap.appendChild(makeCloseIcon(14));
   btn.appendChild(xWrap);
 
-  btn.addEventListener('click', onRemove);
+  btn.addEventListener('click', () => {
+    if (prefersReducedMotion()) {
+      onRemove();
+      return;
+    }
+    btn.classList.remove('is-entering');
+    btn.classList.add('is-leaving');
+    window.setTimeout(onRemove, CHIP_EXIT_MS);
+  });
   return btn;
 }
 
@@ -881,11 +1197,12 @@ function clearAllFilters() {
   state.selectedStates.clear();
   state.selectedStatuses.clear();
   state.visibleCount = PAGE_SIZE;
-  renderCurrentState({ animateResults: false, shouldAnnounce: true });
+  renderCurrentState({ mode: 'filter', shouldAnnounce: true });
 }
 
-// Mobile bottom sheet
+// Mobile bottom sheet with slide-up & fading backdrop
 function openFilterSheet(kind, opener) {
+  window.clearTimeout(sheetCloseTimer);
   state.activeSheet = kind;
   state.sheetOpener = opener;
   state.sheetDraft = new Set(
@@ -898,6 +1215,15 @@ function openFilterSheet(kind, opener) {
   renderSheetOptions();
   dom.sheetBackdrop.hidden = false;
   document.body.style.overflow = 'hidden';
+
+  if (prefersReducedMotion()) {
+    dom.sheetBackdrop.classList.add('is-open');
+  } else {
+    dom.sheetBackdrop.classList.remove('is-open');
+    requestAnimationFrame(() => {
+      dom.sheetBackdrop.classList.add('is-open');
+    });
+  }
 
   const firstFocusable = dom.filterSheet.querySelector('input, button');
   if (firstFocusable) firstFocusable.focus();
@@ -927,11 +1253,23 @@ function closeFilterSheet({ restoreFocus = true } = {}) {
   if (opener) opener.setAttribute('aria-expanded', 'false');
   state.activeSheet = null;
   state.sheetOpener = null;
-  dom.sheetBackdrop.hidden = true;
-  if (dom.detailScreen.hidden) {
-    document.body.style.overflow = '';
+
+  dom.sheetBackdrop.classList.remove('is-open');
+
+  const finalize = () => {
+    dom.sheetBackdrop.hidden = true;
+    if (dom.detailScreen.hidden) {
+      document.body.style.overflow = '';
+    }
+    if (restoreFocus && opener && opener.isConnected) opener.focus();
+  };
+
+  if (prefersReducedMotion()) {
+    finalize();
+  } else {
+    window.clearTimeout(sheetCloseTimer);
+    sheetCloseTimer = window.setTimeout(finalize, SHEET_CLOSE_MS);
   }
-  if (restoreFocus && opener) opener.focus();
 }
 
 function applyFilterSheet() {
@@ -942,10 +1280,9 @@ function applyFilterSheet() {
   }
   state.visibleCount = PAGE_SIZE;
   closeFilterSheet({ restoreFocus: true });
-  renderCurrentState({ animateResults: false, shouldAnnounce: true });
+  renderCurrentState({ mode: 'filter', shouldAnnounce: true });
 }
 
-// Focus trap inside mobile filter sheet
 function trapFocus(event, container) {
   if (event.key !== 'Tab') return;
   const focusable = Array.from(
@@ -970,7 +1307,6 @@ function openDetail(company, openerEl) {
   state.selectedCompanyNumber = company.company_number;
   state.openerElement = openerEl || document.activeElement;
 
-  // Update card selection highlight
   for (const card of dom.resultsList.querySelectorAll('.company-card')) {
     card.classList.toggle('is-selected', card.dataset.cin === company.company_number);
   }
@@ -981,7 +1317,7 @@ function openDetail(company, openerEl) {
     dom.workspaceLayout.classList.add('has-detail');
     dom.detailScreen.hidden = true;
     const closeBtn = dom.detailPanelContent.querySelector('.icon-btn');
-    if (closeBtn) closeBtn.focus();
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   } else {
     state.savedScrollY = window.scrollY;
     renderDetailInto(dom.detailScreenContent, company, 'detail-screen-title', false);
@@ -989,7 +1325,7 @@ function openDetail(company, openerEl) {
     dom.detailPanel.hidden = true;
     dom.workspaceLayout.classList.remove('has-detail');
     document.body.style.overflow = 'hidden';
-    dom.detailBackBtn.focus();
+    dom.detailBackBtn.focus({ preventScroll: true });
   }
 }
 
@@ -1018,7 +1354,7 @@ function closeDetail({ restoreFocus = true } = {}) {
   }
 
   if (restoreFocus && opener && opener.isConnected) {
-    opener.focus();
+    opener.focus({ preventScroll: true });
   }
 }
 
@@ -1049,7 +1385,6 @@ function renderDetailInto(container, company, titleId, includeCloseBtn) {
 
   card.appendChild(topBar);
 
-  // Status pill + plain explanation
   const statusBlock = document.createElement('div');
   statusBlock.className = 'detail-status-block';
   statusBlock.appendChild(createStatusPill(company.status));
@@ -1059,7 +1394,6 @@ function renderDetailInto(container, company, titleId, includeCloseBtn) {
   statusBlock.appendChild(explain);
   card.appendChild(statusBlock);
 
-  // Similar-name warning block
   if (company.similarInState > 0) {
     const warnBox = document.createElement('div');
     warnBox.className = 'detail-warning';
@@ -1083,11 +1417,9 @@ function renderDetailInto(container, company, titleId, includeCloseBtn) {
     card.appendChild(warnBox);
   }
 
-  // All 7 CSV fields + Private/Public
   const dl = document.createElement('dl');
   dl.className = 'detail-fields';
 
-  // Company number with Copy button
   const cinRow = document.createElement('div');
   cinRow.className = 'detail-field-row';
   const cinDt = document.createElement('dt');
@@ -1134,7 +1466,7 @@ function renderDetailInto(container, company, titleId, includeCloseBtn) {
 
   const footerNote = document.createElement('p');
   footerNote.className = 'detail-footer-note';
-  footerNote.textContent = 'Status date not provided. Sample data, not a record of any real company.';
+  footerNote.textContent = 'Status date not provided. Sample data only — not affiliated with FileSure or any government body.';
   card.appendChild(footerNote);
 
   container.appendChild(card);
@@ -1143,70 +1475,65 @@ function renderDetailInto(container, company, titleId, includeCloseBtn) {
 // ---------------- Event Listeners ----------------
 
 function bindEvents() {
-  // Home link resets to start screen cleanly
   dom.brandHomeLink.addEventListener('click', (e) => {
     e.preventDefault();
     window.clearTimeout(debounceTimer);
+    window.clearTimeout(shimmerTimer);
     dom.searchInput.value = '';
     state.selectedStates.clear();
     state.selectedStatuses.clear();
-    runSearch('', { animateResults: false, shouldAnnounce: false });
+    state.searching = false;
+    runSearch('', { mode: 'none', shouldAnnounce: false });
     window.scrollTo({ top: 0, behavior: 'auto' });
     dom.searchInput.focus();
   });
 
-  // Form submit (Enter or Search button) searches immediately
   dom.searchForm.addEventListener('submit', (e) => {
     e.preventDefault();
     window.clearTimeout(debounceTimer);
-    runSearch(dom.searchInput.value, { animateResults: true, shouldAnnounce: true });
+    runSearch(dom.searchInput.value, { mode: 'enter', shouldAnnounce: true, showBriefLoading: true });
     dom.searchInput.focus();
   });
 
-  // Debounced typing (~150ms)
   dom.searchInput.addEventListener('input', () => {
     updateClearButton();
     window.clearTimeout(debounceTimer);
     const val = dom.searchInput.value;
     debounceTimer = window.setTimeout(() => {
-      runSearch(val, { animateResults: false, shouldAnnounce: true });
+      runSearch(val, { mode: 'none', shouldAnnounce: true, showBriefLoading: false });
     }, DEBOUNCE_MS);
   });
 
-  // Clear search input
   dom.clearBtn.addEventListener('click', () => {
     window.clearTimeout(debounceTimer);
+    window.clearTimeout(shimmerTimer);
     dom.searchInput.value = '';
+    state.searching = false;
     updateClearButton();
-    runSearch('', { animateResults: false, shouldAnnounce: false });
+    runSearch('', { mode: 'none', shouldAnnounce: false });
     dom.searchInput.focus();
   });
 
-  // Example chips
   for (const chip of dom.chipsRow.querySelectorAll('.example-chip')) {
     chip.addEventListener('click', () => {
       window.clearTimeout(debounceTimer);
       const q = chip.dataset.query || '';
       dom.searchInput.value = q;
-      runSearch(q, { animateResults: true, shouldAnnounce: true });
+      runSearch(q, { mode: 'enter', shouldAnnounce: true, showBriefLoading: true });
       dom.searchInput.focus();
     });
   }
 
-  // Show more
   dom.showMoreBtn.addEventListener('click', () => {
     state.visibleCount += PAGE_SIZE;
-    renderCurrentState({ animateResults: false, shouldAnnounce: true });
+    renderCurrentState({ mode: 'none', shouldAnnounce: true });
   });
 
-  // Clear filters buttons
   dom.sidebarClearBtn.addEventListener('click', clearAllFilters);
   dom.clearFiltersBtn.addEventListener('click', clearAllFilters);
 
-  // Retry CSV load
   dom.retryBtn.addEventListener('click', loadCompanies);
 
-  // Mobile filter sheet controls
   dom.mobileStateBtn.addEventListener('click', () => openFilterSheet('state', dom.mobileStateBtn));
   dom.mobileStatusBtn.addEventListener('click', () => openFilterSheet('status', dom.mobileStatusBtn));
   dom.sheetCloseBtn.addEventListener('click', () => closeFilterSheet({ restoreFocus: true }));
@@ -1220,11 +1547,9 @@ function bindEvents() {
   });
   dom.filterSheet.addEventListener('keydown', (e) => trapFocus(e, dom.filterSheet));
 
-  // Phone detail back button
   dom.detailBackBtn.addEventListener('click', () => closeDetail({ restoreFocus: true }));
   dom.detailScreen.addEventListener('keydown', (e) => trapFocus(e, dom.detailScreen));
 
-  // Global keyboard shortcuts: '/' focuses search, 'Esc' closes sheet/panel
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (state.activeSheet) {
@@ -1247,7 +1572,6 @@ function bindEvents() {
     }
   });
 
-  // Adapt open detail view when crossing 900px breakpoint
   DESKTOP_MQ.addEventListener('change', () => {
     if (state.activeSheet && DESKTOP_MQ.matches) {
       closeFilterSheet({ restoreFocus: false });
@@ -1256,9 +1580,12 @@ function bindEvents() {
       const found = state.companies.find((c) => c.company_number === state.selectedCompanyNumber);
       if (found) openDetail(found, state.openerElement);
     }
+    if (heroController) heroController.sync();
   });
 }
 
 // Initialize
+heroController = initHeroBackground();
 bindEvents();
+updateClearButton();
 loadCompanies();

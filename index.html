@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#9C4FAE">
-  <title>Company search — Prototype</title>
+  <title>Company search</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,23 +15,21 @@
     <div class="container header-inner">
       <div class="header-brand">
         <a href="./" class="brand-title" id="brand-home-link">Company search</a>
-        <span class="prototype-tag">PROTOTYPE</span>
+      </div>
+      <div class="header-meta" aria-hidden="true">
+        <span class="shortcut-hint">Press <kbd>/</kbd> to search</span>
       </div>
     </div>
   </header>
-
-  <!-- Non-dismissible sample data notice strip -->
-  <div class="notice-strip" role="note">
-    <div class="container">
-      Sample data. These companies are made up. Not affiliated with FileSure or any government body.
-    </div>
-  </div>
 
   <!-- Main Content -->
   <main id="main-content" class="site-main">
     <!-- Start Hero / Collapses to compact sticky search bar once a query runs -->
     <section class="search-section is-hero" id="search-section" aria-label="Search companies">
-      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-bg" id="hero-bg" aria-hidden="true">
+        <div class="hero-glow" id="hero-glow"></div>
+        <canvas class="hero-canvas" id="hero-canvas"></canvas>
+      </div>
       <div class="container search-container">
         <div class="hero-grid">
           <div class="hero-primary">
@@ -40,7 +38,7 @@
               <p class="hero-sub">Search by name, former name or company number (CIN).</p>
             </div>
 
-            <div class="search-panel">
+            <div class="search-panel" id="search-panel">
               <form id="search-form" role="search" novalidate>
                 <label for="search-input" class="search-label">Search for:</label>
                 <div class="search-row">
@@ -61,7 +59,7 @@
                       id="clear-btn"
                       class="clear-btn"
                       aria-label="Clear search"
-                      hidden
+                      tabindex="-1"
                     >
                       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -88,15 +86,13 @@
                     </button>
                   </div>
                 </div>
-
-                <p class="sample-count" id="sample-count">Sample data: 600 made-up companies</p>
               </form>
             </div>
           </div>
 
-          <!-- Static floating info cards (laptop start screen only) -->
-          <aside class="hero-cards" aria-label="What this prototype checks">
-            <div class="info-card">
+          <!-- Floating info cards (laptop start screen only) -->
+          <aside class="hero-cards" id="hero-cards" aria-label="Key features">
+            <div class="info-card" data-depth="1">
               <div class="info-card-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
@@ -110,7 +106,7 @@
               </div>
             </div>
 
-            <div class="info-card">
+            <div class="info-card" data-depth="1.45">
               <div class="info-card-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
@@ -124,7 +120,7 @@
               </div>
             </div>
 
-            <div class="info-card">
+            <div class="info-card" data-depth="1.9">
               <div class="info-card-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="9"></circle>
@@ -211,9 +207,24 @@
             <!-- State containers -->
             <div id="loading-state" class="state-loading" hidden>
               <p class="loading-label">Loading…</p>
-              <div class="skeleton-card" aria-hidden="true"></div>
-              <div class="skeleton-card" aria-hidden="true"></div>
-              <div class="skeleton-card" aria-hidden="true"></div>
+              <div class="skeleton-card" aria-hidden="true">
+                <div class="skeleton-line sk-title"></div>
+                <div class="skeleton-line sk-chip"></div>
+                <div class="skeleton-line sk-meta"></div>
+                <div class="skeleton-line sk-cin"></div>
+              </div>
+              <div class="skeleton-card" aria-hidden="true">
+                <div class="skeleton-line sk-title sk-w-60"></div>
+                <div class="skeleton-line sk-chip"></div>
+                <div class="skeleton-line sk-meta sk-w-50"></div>
+                <div class="skeleton-line sk-cin"></div>
+              </div>
+              <div class="skeleton-card" aria-hidden="true">
+                <div class="skeleton-line sk-title sk-w-70"></div>
+                <div class="skeleton-line sk-chip"></div>
+                <div class="skeleton-line sk-meta"></div>
+                <div class="skeleton-line sk-cin"></div>
+              </div>
             </div>
 
             <div id="error-state" class="state-box state-error" hidden role="alert">
@@ -317,7 +328,7 @@
   <!-- Footer -->
   <footer class="site-footer">
     <div class="container">
-      Prototype. Sample data, made-up companies. Not affiliated with FileSure or any government body.
+      Sample data — all 600 companies are made up for demonstration. Not affiliated with FileSure or any government body.
     </div>
   </footer>
 
