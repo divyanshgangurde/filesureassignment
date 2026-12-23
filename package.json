@@ -1,0 +1,8 @@
+{
+  "name": "filesure-company-search-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/search.test.mjs"
+  }
+}

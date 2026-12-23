@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#9C4FAE">
+  <title>Company search — Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to search</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-brand">
+        <a href="./" class="brand-title" id="brand-home-link">Company search</a>
+        <span class="prototype-tag">PROTOTYPE</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Non-dismissible sample data notice strip -->
+  <div class="notice-strip" role="note">
+    <div class="container">
+      Sample data. These companies are made up. Not affiliated with FileSure or any government body.
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main id="main-content" class="site-main">
+    <!-- Start Hero / Collapses to compact sticky search bar once a query runs -->
+    <section class="search-section is-hero" id="search-section" aria-label="Search companies">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="container search-container">
+        <div class="hero-grid">
+          <div class="hero-primary">
+            <div class="hero-copy" id="hero-copy">
+              <h1 class="hero-title" id="page-title">Find the right company</h1>
+              <p class="hero-sub">Search by name, former name or company number (CIN).</p>
+            </div>
+
+            <div class="search-panel">
+              <form id="search-form" role="search" novalidate>
+                <label for="search-input" class="search-label">Search for:</label>
+                <div class="search-row">
+                  <div class="input-wrap">
+                    <input
+                      id="search-input"
+                      name="q"
+                      type="search"
+                      class="search-input"
+                      placeholder="e.g. Manthan Logistics"
+                      autocomplete="off"
+                      autocapitalize="none"
+                      spellcheck="false"
+                      aria-describedby="search-helper"
+                    >
+                    <button
+                      type="button"
+                      id="clear-btn"
+                      class="clear-btn"
+                      aria-label="Clear search"
+                      hidden
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </div>
+                  <button type="submit" id="search-submit" class="btn-primary search-submit">Search</button>
+                </div>
+
+                <p id="search-helper" class="search-helper" hidden></p>
+
+                <div class="chips-row" id="chips-row">
+                  <span class="chips-label">Try:</span>
+                  <div class="chips-list" role="group" aria-label="Example searches">
+                    <button type="button" class="example-chip" data-query="Manthan Logistics">
+                      <span class="chip-pill">Manthan Logistics</span>
+                    </button>
+                    <button type="button" class="example-chip" data-query="Udayan Healthcare">
+                      <span class="chip-pill">Udayan Healthcare</span>
+                    </button>
+                    <button type="button" class="example-chip" data-query="101370">
+                      <span class="chip-pill">101370</span>
+                    </button>
+                  </div>
+                </div>
+
+                <p class="sample-count" id="sample-count">Sample data: 600 made-up companies</p>
+              </form>
+            </div>
+          </div>
+
+          <!-- Static floating info cards (laptop start screen only) -->
+          <aside class="hero-cards" aria-label="What this prototype checks">
+            <div class="info-card">
+              <div class="info-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                  <path d="M12 7v5l4 2"></path>
+                </svg>
+              </div>
+              <div class="info-card-body">
+                <h2 class="info-card-title">Former names</h2>
+                <p class="info-card-text">Finds companies renamed in the past and labels them clearly.</p>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div class="info-card-body">
+                <h2 class="info-card-title">Similar names</h2>
+                <p class="info-card-text">Flags look-alike companies in the same state with CIN and date.</p>
+              </div>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+              </div>
+              <div class="info-card-body">
+                <h2 class="info-card-title">Company status</h2>
+                <p class="info-card-text">Shows Active, Under Liquidation, Amalgamated or Strike Off in words.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Workspace (hidden on start screen unless loading/error) -->
+    <section class="workspace-section" id="workspace-section" hidden>
+      <div class="container workspace-inner">
+        <!-- Phone filter trigger buttons -->
+        <div class="mobile-filter-bar" id="mobile-filter-bar">
+          <button
+            type="button"
+            class="filter-trigger"
+            id="mobile-state-btn"
+            aria-haspopup="dialog"
+            aria-controls="filter-sheet"
+            aria-expanded="false"
+          >
+            State
+          </button>
+          <button
+            type="button"
+            class="filter-trigger"
+            id="mobile-status-btn"
+            aria-haspopup="dialog"
+            aria-controls="filter-sheet"
+            aria-expanded="false"
+          >
+            Status
+          </button>
+        </div>
+
+        <div class="workspace-layout" id="workspace-layout">
+          <!-- Laptop Left Filter Column -->
+          <aside class="filters-sidebar" id="filters-sidebar" aria-label="Filters">
+            <div class="filters-header">
+              <h2 class="filters-heading">Filters</h2>
+              <button type="button" class="text-btn" id="sidebar-clear-btn" hidden>Clear all</button>
+            </div>
+
+            <fieldset class="filter-group">
+              <legend class="filter-legend">Status</legend>
+              <div class="filter-options" id="desktop-status-options"></div>
+            </fieldset>
+
+            <fieldset class="filter-group">
+              <legend class="filter-legend">State</legend>
+              <div class="filter-options" id="desktop-state-options"></div>
+            </fieldset>
+          </aside>
+
+          <!-- Main Results Column -->
+          <div class="results-column" id="results-column">
+            <!-- Active filter chips -->
+            <div class="active-filters" id="active-filters" hidden aria-label="Active filters"></div>
+
+            <!-- Results summary count -->
+            <div class="results-toolbar" id="results-toolbar" hidden>
+              <p class="results-count" id="results-count"></p>
+              <p class="status-date-note">Status date not provided</p>
+            </div>
+
+            <!-- Close spelling banner -->
+            <div class="close-banner" id="close-banner" role="note" hidden>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <span>No exact match. Showing similar spellings.</span>
+            </div>
+
+            <!-- State containers -->
+            <div id="loading-state" class="state-loading" hidden>
+              <p class="loading-label">Loading…</p>
+              <div class="skeleton-card" aria-hidden="true"></div>
+              <div class="skeleton-card" aria-hidden="true"></div>
+              <div class="skeleton-card" aria-hidden="true"></div>
+            </div>
+
+            <div id="error-state" class="state-box state-error" hidden role="alert">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <p class="state-message">Couldn't load the company list.</p>
+              <button type="button" class="btn-outline" id="retry-btn">Retry</button>
+            </div>
+
+            <div id="filtered-empty-state" class="state-box" hidden>
+              <p class="state-message" id="filtered-empty-msg"></p>
+              <button type="button" class="btn-outline" id="clear-filters-btn">Clear filters</button>
+            </div>
+
+            <div id="no-match-state" class="state-box" hidden>
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="state-icon" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+              </svg>
+              <p class="state-message" id="no-match-msg"></p>
+            </div>
+
+            <!-- Results List -->
+            <ul class="results-list" id="results-list" aria-label="Search results"></ul>
+
+            <!-- Show More -->
+            <div class="show-more-wrap" id="show-more-wrap" hidden>
+              <button type="button" class="btn-outline show-more-btn" id="show-more-btn">Show more</button>
+            </div>
+          </div>
+
+          <!-- Laptop Side Detail Panel -->
+          <aside
+            class="detail-panel"
+            id="detail-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="detail-panel-title"
+            hidden
+          >
+            <div class="detail-panel-inner" id="detail-panel-content"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Phone Bottom Sheet for Filters -->
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden>
+    <div
+      class="filter-sheet"
+      id="filter-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="filter-sheet-title"
+    >
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="filter-sheet-title">Filter</h2>
+        <button type="button" class="icon-btn" id="sheet-close-btn" aria-label="Close filter sheet">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body" id="sheet-body"></div>
+      <div class="sheet-footer">
+        <button type="button" class="btn-outline sheet-clear-btn" id="sheet-clear-btn">Clear</button>
+        <button type="button" class="btn-primary sheet-apply-btn" id="sheet-apply-btn">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phone Full-Screen Detail View -->
+  <div
+    class="detail-screen"
+    id="detail-screen"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="detail-screen-title"
+    hidden
+  >
+    <div class="detail-screen-header">
+      <button type="button" class="back-btn" id="detail-back-btn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        <span>Results</span>
+      </button>
+    </div>
+    <div class="detail-screen-body" id="detail-screen-content"></div>
+  </div>
+
+  <!-- Polite live region for screen reader announcements -->
+  <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      Prototype. Sample data, made-up companies. Not affiliated with FileSure or any government body.
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
