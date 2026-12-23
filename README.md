@@ -7,7 +7,7 @@ A fast, accessible, zero-framework company search web application built to searc
 ## Links
 - **Live demo:** [https://filesureassignment.vercel.app/](https://filesureassignment.vercel.app/)
 - **Repository:** [https://github.com/divyanshgangurde/filesureassignment](https://github.com/divyanshgangurde/filesureassignment)
-- **AI chat logs:** [ai-chats/README.md](ai-chats/README.md) *(index linking Claude share, Antigravity transcript export, and Muse excerpt)*
+- **AI chat logs:** [ai-chats/README.md](ai-chats/README.md) *(index covering Claude share link, Antigravity transcript export, and Muse conversation summary)*
 
 ---
 
@@ -181,7 +181,7 @@ Any push to `origin/main` triggers an automatic Vercel redeployment.
 See [`ai-chats/README.md`](ai-chats/README.md) for the AI-assistance index:
 - **Claude** (planning & design): external share link
 - **Antigravity** (build, QA & finalization): [`ai-chats/antigravity-chat.md`](ai-chats/antigravity-chat.md) *(verbatim export of user prompts & assistant replies; omitted hidden/binary items noted in file)*
-- **Muse** (guidance, animation & QA): [`ai-chats/muse-chat-excerpt.md`](ai-chats/muse-chat-excerpt.md) *(excerpt only, not a full unedited export)*
+- **Muse** (guidance, animation & QA): [`ai-chats/muse-chat.md`](ai-chats/muse-chat.md) *(conversation summary; earlier excerpt in [`ai-chats/muse-chat-excerpt.md`](ai-chats/muse-chat-excerpt.md))*
 
 ---
 
@@ -209,9 +209,10 @@ See [`ai-chats/README.md`](ai-chats/README.md) for the AI-assistance index:
 │   └── capture-screenshots.mjs   # Headless Chromium (CDP) screenshot, movement, reduced-motion, and overflow checker
 ├── screenshots/                  # Verified phone and laptop PNG captures
 ├── ai-chats/
-│   ├── README.md                 # AI chats index (Claude link, Antigravity export, Muse excerpt)
+│   ├── README.md                 # AI chats index (Claude link, Antigravity export, Muse conversation)
 │   ├── antigravity-chat.md       # Exported Antigravity session transcript
-│   └── muse-chat-excerpt.md      # Author-provided Muse excerpt (not full export)
+│   ├── muse-chat.md              # Attached Muse conversation summary
+│   └── muse-chat-excerpt.md      # Earlier author-provided Muse excerpt
 ├── package.json                  # Zero-dependency ESM manifest for npm test
 ├── plan.md                       # Functional specification and acceptance tests
 ├── design.md                     # Visual, voice, motion, and accessibility specification

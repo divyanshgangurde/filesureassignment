@@ -8,7 +8,7 @@ This directory documents the AI tools used across planning, building, reviewing,
 |---|---|---|---|
 | **Claude** | Planning & design (`plan.md`, `design.md`, data/ranking specs) | [claude.ai/share/c12c872f-0d84-40cd-8c3b-00750a2efd9a](https://claude.ai/share/c12c872f-0d84-40cd-8c3b-00750a2efd9a) | External share link *(full Claude conversation hosted on claude.ai; not mirrored offline here)* |
 | **Antigravity** | Implementation, automated testing, QA, visual fixes, Git & submission prep | [antigravity-chat.md](antigravity-chat.md) | Verbatim export of every user prompt and assistant visible reply from the session log (`transcript_full.jsonl`); internal `thinking` traces, binary screenshot bytes, and full inline file bodies already tracked in git are omitted (explicitly noted at the top of the file). Closing reply of the final export turn occurred after generation. |
-| **Muse** | Guidance, animation recording analysis, direction & QA review | [muse-chat-excerpt.md](muse-chat-excerpt.md) | **Excerpt only** *(not a full unedited export of the entire Muse conversation)* |
+| **Muse** | Guidance, animation recording analysis, direction & QA review | [muse-chat.md](muse-chat.md) *(attached conversation summary)* · [muse-chat-excerpt.md](muse-chat-excerpt.md) *(earlier excerpt)* | Summary / excerpt only *(not a raw message-by-message unedited export of the entire Muse conversation)* |
 
 ---
 
@@ -29,12 +29,12 @@ This directory documents the AI tools used across planning, building, reviewing,
 - **Turn 9:** Exported this transcript (`antigravity-chat.md`), added Claude share link and Muse excerpt, and updated documentation index.
 
 ### 3. Muse — Guidance, animation & QA
-- **File:** [muse-chat-excerpt.md](muse-chat-excerpt.md) *(clearly labeled excerpt, not a full unedited export)*
-- Guided project scope, animation recording analysis, purple brand correction (`#9C4FAE` / `#843E96`), the decision to animate **only** the background while keeping all text boxes stationary, removing prominent prototype wording while keeping the discreet sample-data/non-affiliation footer, and live QA checklist items.
+- **Files:** [muse-chat.md](muse-chat.md) *(attached conversation summary)* and [muse-chat-excerpt.md](muse-chat-excerpt.md) *(earlier excerpt)* — not full raw message-by-message exports.
+- Guided project scope, dataset finding (308/600 rows share exact names), animation recording analysis, purple brand correction (`#9C4FAE` / `#843E96`), the decision to animate **only** the background while keeping all text boxes stationary, removing prominent prototype wording while keeping the discreet sample-data/non-affiliation footer, and live QA/video checklist items.
 
 ---
 
 ## Remaining / unavailable items
-- **Claude:** Stored via share link only; if an offline Markdown/JSON export is needed later, add it manually without overwriting existing files.
-- **Muse:** Full unedited Muse transcript is **not** available in this repository — only the author-provided excerpt ([muse-chat-excerpt.md](muse-chat-excerpt.md)) is included.
+- **Claude:** Referenced via share link only; if an offline export is needed later, add it manually without overwriting existing files.
+- **Muse:** Only the author-provided conversation summary ([muse-chat.md](muse-chat.md)) and earlier excerpt ([muse-chat-excerpt.md](muse-chat-excerpt.md)) are in the repo — not a full raw message-by-message transcript.
 - **Antigravity:** Hidden `thinking` traces, embedded binary image bytes, full inline file bodies from tool calls, clipped stdout (>4,000 chars), and the final reply after the export commit are omitted and noted inside [antigravity-chat.md](antigravity-chat.md).
