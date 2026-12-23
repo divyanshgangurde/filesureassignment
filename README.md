@@ -6,7 +6,7 @@ Static HTML/CSS/JavaScript prototype for searching 600 **made-up** companies by 
 
 ## Links
 - **Live demo:** `<LIVE_URL_PLACEHOLDER>`
-- **Repository:** `<REPO_URL_PLACEHOLDER>`
+- **Repository:** https://github.com/divyanshgangurde/filesureassignment
 - **AI chat logs:** See [ai-chats/README.md](ai-chats/README.md) (full unedited chats to be added)
 
 ## Files
@@ -82,7 +82,7 @@ Pure static site with no build step; serve the repository root as-is so `compani
 ### Option A: GitHub Pages
 1. Create a new GitHub repository and add the remote:
    ```powershell
-   git remote add origin <REPO_URL_PLACEHOLDER>
+   git remote add origin https://github.com/divyanshgangurde/filesureassignment.git
    git branch -M main
    git push -u origin main
    ```
@@ -93,7 +93,7 @@ Pure static site with no build step; serve the repository root as-is so `compani
 
 ### Option B: Vercel
 1. Push the repository to GitHub (steps 1 above), or install Vercel CLI (`npm i -g vercel`).
-2. In the Vercel dashboard, click **Add New → Project** and import `<REPO_URL_PLACEHOLDER>`.
+2. In the Vercel dashboard, click **Add New → Project** and import `https://github.com/divyanshgangurde/filesureassignment`.
 3. Set:
    - **Framework Preset:** `Other`
    - **Build Command:** *(leave empty)*
