@@ -12,8 +12,7 @@ const PAGE_SIZE = 20;
 const DEBOUNCE_MS = 150;
 const COPY_RESET_MS = 1500;
 const SEARCH_SHIMMER_MS = 150;
-const MAX_STAGGER_CARDS = 10;
-const SHEET_CLOSE_MS = 220;
+const SHEET_CLOSE_MS = 200;
 const CHIP_EXIT_MS = 140;
 
 const DESKTOP_MQ = window.matchMedia('(min-width: 900px)');
@@ -777,13 +776,24 @@ function renderCurrentState({ mode = 'none', shouldAnnounce = true } = {}) {
     dom.closeBanner.hidden = false;
   }
 
-  const effectiveMode = leavingStart && mode === 'none' ? 'enter' : mode;
   const slice = result.filteredResults.slice(0, state.visibleCount);
   const frag = document.createDocumentFragment();
   for (let i = 0; i < slice.length; i++) {
-    frag.appendChild(createResultCard(slice[i], i, effectiveMode));
+    frag.appendChild(createResultCard(slice[i]));
   }
+  dom.resultsList.classList.remove('is-fading', 'is-soft-fading');
   dom.resultsList.appendChild(frag);
+
+  if (!prefersReducedMotion()) {
+    const effectiveMode = leavingStart && mode === 'none' ? 'enter' : mode;
+    if (effectiveMode === 'enter') {
+      void dom.resultsList.offsetWidth;
+      dom.resultsList.classList.add('is-fading');
+    } else if (effectiveMode === 'filter') {
+      void dom.resultsList.offsetWidth;
+      dom.resultsList.classList.add('is-soft-fading');
+    }
+  }
 
   const remaining = result.totalFiltered - slice.length;
   if (remaining > 0) {
@@ -877,16 +887,19 @@ function createCopyButton(companyNumber) {
       btn.classList.remove('is-error');
       btn.classList.add('is-copied');
       btn.appendChild(makeCheckIcon());
-      const label = document.createElement('span');
-      label.textContent = 'Copied';
-      btn.appendChild(label);
+      const badge = document.createElement('span');
+      badge.className = 'copy-feedback-badge is-ok';
+      badge.textContent = 'Copied';
+      btn.appendChild(badge);
       announce(`Copied ${companyNumber}`);
     } else {
       btn.classList.remove('is-copied');
       btn.classList.add('is-error');
-      const label = document.createElement('span');
-      label.textContent = "Couldn't copy. Select the number and copy it.";
-      btn.appendChild(label);
+      btn.appendChild(makeCopyIcon());
+      const badge = document.createElement('span');
+      badge.className = 'copy-feedback-badge is-err';
+      badge.textContent = "Couldn't copy. Select the number and copy it.";
+      btn.appendChild(badge);
       announce("Couldn't copy. Select the number and copy it.");
     }
     window.setTimeout(() => {
@@ -925,19 +938,10 @@ async function copyText(text) {
   }
 }
 
-function createResultCard(item, index, mode) {
+function createResultCard(item) {
   const c = item.company;
   const li = document.createElement('li');
   li.className = 'result-item';
-  // Apply staggered entrance on <li> wrapper so <article>:hover lift is never blocked by fill-mode
-  if (!prefersReducedMotion()) {
-    if (mode === 'enter' && index < MAX_STAGGER_CARDS) {
-      li.classList.add('card-enter');
-      li.style.setProperty('--i', String(index));
-    } else if (mode === 'filter') {
-      li.classList.add('card-filter-fade');
-    }
-  }
 
   const article = document.createElement('article');
   article.className = 'company-card';

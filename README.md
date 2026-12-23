@@ -40,12 +40,11 @@ A fast, accessible, zero-framework company search web application built for the 
 - **Phone (`< 900px`):** Slide-up bottom sheets with fading backdrop, checkboxes, **Clear**, and **Apply**.
 - **Laptop (`≥ 900px`):** Sticky left sidebar (`232px`) applying immediately.
 
-### Interactive design & animations
-- **Interactive hero background:** Pink-to-lavender gradient with a DPI-scaled `<canvas>` plus/star field (`#9C4FAE` / `#843E96`). On laptop/desktop, a soft purple radial glow follows the cursor, nearby marks brighten and scale smoothly, and the gradient, canvas, and floating cards shift with subtle pointer parallax. On touch devices, a gentle ambient glow wave drifts without blocking scroll or tap. Includes a pure CSS SVG fallback if canvas/JS fails.
-- **Search panel polish:** Focus animates border colour, shadow, and a soft outer purple glow ring; **Search** lifts on hover and compresses on press; example chips lift with a border/tint shift; the clear (`×`) button fades and scales in/out cleanly; explicit searches show a brief GPU-composited skeleton shimmer with zero layout shift.
-- **Result cards:** Staggered fade-and-lift entrance capped to the first 10 visible cards (`<li>` wrapper decoupled from `<article>:hover` so lifting works smoothly even right after entry), hover/focus elevation with purple border and left accent bar, and gentle crossfade on filter changes without scroll jumping.
-- **Filter & detail transitions:** Mobile bottom sheet slides up smoothly with a fading backdrop; laptop detail panel slides/fades in from the right; active filter chips animate in on add and out on remove; closing detail views restores focus accurately without scroll jump.
-- **Micro-interactions & accessibility:** Copy button animates its icon into a check mark with `"Copied"` feedback; clear hover/active/focus states on all controls; similar-name warnings use icon + left bar + text (never colour alone); zero pulsing/infinite status animations; all motion runs with `transform`/`opacity` and disables cleanly under `prefers-reduced-motion: reduce`.
+### Interactive design & stability
+- **Interactive hero background (background only):** Pink-to-lavender gradient with a DPI-scaled `<canvas>` plus/star field (`#9C4FAE` / `#843E96`). On laptop/desktop, a soft purple radial glow follows the cursor and nearby marks brighten subtly while the decorative background shifts gently behind completely stationary content. On touch devices, a subtle ambient glow drifts behind fixed content without interfering with scroll or tap. Includes a pure CSS SVG fallback if canvas/JS fails.
+- **Zero movement on text boxes:** Every header, hero heading, search panel, input, chip, explanation card, result card, filter control, active-filter chip, detail panel, bottom sheet, empty state, and footer remains completely fixed in place (`transform: none`). Hover and focus feedback uses colour, border, background tint, and shadow only.
+- **Opacity-only transitions & micro-interactions:** Results, filter updates, active filter chips, mobile filter sheet, and laptop detail panel fade in/out using `opacity` only (no sliding, lifting, scaling, or stagger translation). Loading skeletons shimmer internally inside fixed-height boxes. Copy feedback swaps the icon to a check mark and displays a non-reflowing `"Copied"` badge so button and card dimensions never change.
+- **Reduced motion & safety:** Zero pulsing/infinite status animations; all decorative background motion and opacity transitions disable cleanly under `prefers-reduced-motion: reduce`.
 
 ### Accessibility & responsive verification
 - Semantic landmarks, single `h1` per view, visible `2px` purple focus outlines, `44×44px` minimum touch targets, `16px` input font size, keyboard shortcuts (`/` focuses search, `Esc` closes sheet/panel), focus trap in the phone filter sheet, and single `aria-live="polite"` region.
@@ -125,7 +124,7 @@ node tests/search.test.mjs
 3. **Close spelling runs before filters.** This ensures a filter hiding valid fuzzy matches shows `0 here, N without filters.` instead of misleadingly saying no company exists.
 4. **Independent identity & honest copy.** Clean `Company search` header with no copied logo, shield, headline, or branding assets, no "verified/official/live" claims, and one discreet footer disclaimer stating the dataset is made up and unaffiliated with FileSure or any government body.
 5. **Safe highlighting without `innerHTML`.** Matched substrings and close-spelling words are wrapped in `<mark>` using DOM text nodes only.
-6. **Decoupled card entrance & hover lift.** Staggered entrance animations live on the `<li>` wrapper rather than `<article class="company-card">`, so `animation-fill-mode: both` never overrides card `:hover` elevation.
+6. **Zero movement on text-containing boxes.** Every card, panel, chip, button, sheet, and detail view stays fixed in place; only the decorative hero background reacts to the pointer, and UI transitions use colour, border, shadow, and `opacity` only.
 7. **Brand palette & WCAG AA contrast.** Uses `#9C4FAE` / `#843E96`:
 
 | Foreground / Background | Ratio | WCAG AA |

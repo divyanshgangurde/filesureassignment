@@ -306,31 +306,47 @@ async function main() {
       const s = document.getElementById('search-section');
       const bg = getComputedStyle(document.getElementById('hero-bg')).transform;
       const card = getComputedStyle(document.querySelector('.info-card')).transform;
+      const panel = getComputedStyle(document.getElementById('search-panel')).transform;
+      const copy = getComputedStyle(document.getElementById('hero-copy')).transform;
       const glow = getComputedStyle(document.getElementById('hero-glow')).opacity;
       const panelShadow = getComputedStyle(document.getElementById('search-panel')).boxShadow;
       return {
         glowOpacity: glow,
         mx: s.style.getPropertyValue('--hero-mx'),
         my: s.style.getPropertyValue('--hero-my'),
-        px: s.style.getPropertyValue('--px'),
-        py: s.style.getPropertyValue('--py'),
         bgTransform: bg,
-        cardTransform: card,
+        infoCardTransform: card,
+        searchPanelTransform: panel,
+        heroCopyTransform: copy,
         hasGlowShadow: panelShadow.includes('rgba(156, 79, 174') || panelShadow.includes('156, 79, 174'),
       };
     })()`);
     console.log('Hero animation check:', JSON.stringify(heroVars));
+    if (heroVars.infoCardTransform !== 'none' || heroVars.searchPanelTransform !== 'none' || heroVars.heroCopyTransform !== 'none') {
+      throw new Error('Text-containing hero box moved!');
+    }
 
-    // Also hover over first example chip to verify chip lift
+    // Hover over first example chip and Search button — assert transform === 'none'
     const chipBox = await evalJS(`(() => {
       const r = document.querySelector('.example-chip .chip-pill').getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     })()`);
     await moveMouse(chipBox.x, chipBox.y);
-    await delay(240);
+    await delay(200);
     const chipTransform = await evalJS(`getComputedStyle(document.querySelector('.example-chip .chip-pill')).transform`);
     console.log('Chip hover transform:', chipTransform);
+    if (chipTransform !== 'none') throw new Error('Chip moved on hover!');
     await snap('laptop-hero-hover.png', 180);
+
+    const btnBox = await evalJS(`(() => {
+      const r = document.getElementById('search-submit').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await moveMouse(btnBox.x, btnBox.y);
+    await delay(160);
+    const btnTransform = await evalJS(`getComputedStyle(document.getElementById('search-submit')).transform`);
+    console.log('Search button hover transform:', btnTransform);
+    if (btnTransform !== 'none') throw new Error('Search button moved on hover!');
 
     // Search results on laptop + hover first card
     await submitSearch('Harbourly Electricals Limited');
@@ -350,9 +366,16 @@ async function main() {
     })()`);
     await moveMouse(cardBox.x, cardBox.y);
     await delay(240);
-    const cardHoverTransform = await evalJS(`getComputedStyle(document.querySelector('.company-card')).transform`);
-    const cardBeforeOpacity = await evalJS(`getComputedStyle(document.querySelector('.company-card'), '::before').opacity`);
-    console.log(`Card hover transform=${cardHoverTransform}, accentBarOpacity=${cardBeforeOpacity}`);
+    const cardHover = await evalJS(`(() => {
+      const el = document.querySelector('.company-card');
+      return {
+        transform: getComputedStyle(el).transform,
+        bg: getComputedStyle(el).backgroundColor,
+        accentOpacity: getComputedStyle(el, '::before').opacity,
+      };
+    })()`);
+    console.log('Card hover check:', JSON.stringify(cardHover));
+    if (cardHover.transform !== 'none') throw new Error('Result card moved on hover!');
     await snap('laptop-results.png', 160);
 
     // Detail panel open on laptop
@@ -369,14 +392,24 @@ async function main() {
     })()`);
     await snap('laptop-filters.png', 280);
 
-    // Copy button micro-interaction check
+    // Copy button micro-interaction check (assert ZERO button/card resize!)
     const copyState = await evalJS(`(async () => {
-      const btn = document.querySelector('.company-card .copy-btn');
+      const card = document.querySelector('.company-card');
+      const btn = card.querySelector('.copy-btn');
+      const before = { bw: btn.getBoundingClientRect().width, bh: btn.getBoundingClientRect().height, ch: card.getBoundingClientRect().height };
       btn.click();
       await new Promise(r => setTimeout(r, 120));
-      return { classes: btn.className, text: btn.textContent.trim() };
+      const after = { bw: btn.getBoundingClientRect().width, bh: btn.getBoundingClientRect().height, ch: card.getBoundingClientRect().height };
+      return {
+        classes: btn.className,
+        badgeText: btn.querySelector('.copy-feedback-badge')?.textContent || '',
+        sizeUnchanged: before.bw === after.bw && before.bh === after.bh && before.ch === after.ch,
+        before,
+        after,
+      };
     })()`);
     console.log('Copy micro-interaction check:', JSON.stringify(copyState));
+    if (!copyState.sizeUnchanged) throw new Error('Copy button or card resized!');
 
     // Clear filters and run no-match on laptop
     await evalJS(`document.getElementById('sidebar-clear-btn')?.click()`);
