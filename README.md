@@ -1,13 +1,13 @@
 # Company Search — Web Application
 
-A fast, accessible, zero-framework company search web application built for the assignment to search **600 sample companies** by current name, former name, company number (CIN), or close spelling. Built with plain HTML, CSS, and JavaScript (no bundler, no backend).
+A fast, accessible, zero-framework company search web application built to search **600 sample companies** by current name, former name, company number (CIN), or close spelling. Built with plain HTML, CSS, and JavaScript (no bundler, no backend).
 
 > **Sample data notice:** Every company in `companies.csv` is made up for demonstration. This application is not affiliated with FileSure or any government body, and status dates are not provided.
 
 ## Links
-- **Live demo:** **Pending — update after Vercel deployment**
-- **Repository:** [github.com/divyanshgangurde/filesureassignment](https://github.com/divyanshgangurde/filesureassignment)
-- **AI chat logs:** [ai-chats/README.md](ai-chats/README.md) *(full unedited AI chats to be added here)*
+- **Live demo:** [https://filesureassignment.vercel.app/](https://filesureassignment.vercel.app/)
+- **Repository:** [https://github.com/divyanshgangurde/filesureassignment](https://github.com/divyanshgangurde/filesureassignment)
+- **AI chat logs:** [ai-chats/README.md](ai-chats/README.md) *(full unedited Claude, Antigravity, and Muse chats to be added before submission)*
 
 ---
 
@@ -36,13 +36,13 @@ A fast, accessible, zero-framework company search web application built for the 
 ### Filters
 - Multi-select **State** (10 values) and **Status** (4 values): OR within a filter, AND between filters.
 - Option counts reflect the active query and the **other** filter.
-- Active filters appear as removable chips that animate in/out, persist when the query changes, and never alter ranking order.
-- **Phone (`< 900px`):** Slide-up bottom sheets with fading backdrop, checkboxes, **Clear**, and **Apply**.
+- Active filters appear as removable chips alongside **Clear all**, persist when the query changes, and never alter ranking order.
+- **Phone (`< 900px`):** Filter bottom sheets with fading backdrop, checkboxes, **Clear**, and **Apply**.
 - **Laptop (`≥ 900px`):** Sticky left sidebar (`232px`) applying immediately.
 
 ### Interactive design & stability
-- **Interactive hero background (background only):** Pink-to-lavender gradient with a DPI-scaled `<canvas>` plus/star field (`#9C4FAE` / `#843E96`). On laptop/desktop, a soft purple radial glow follows the cursor and nearby marks brighten subtly while the decorative background shifts gently behind completely stationary content. On touch devices, a subtle ambient glow drifts behind fixed content without interfering with scroll or tap. Includes a pure CSS SVG fallback if canvas/JS fails.
-- **Zero movement on text boxes:** Every header, hero heading, search panel, input, chip, explanation card, result card, filter control, active-filter chip, detail panel, bottom sheet, empty state, and footer remains completely fixed in place (`transform: none`). Hover and focus feedback uses colour, border, background tint, and shadow only.
+- **Interactive hero background (background only):** Pink-to-lavender gradient with a DPI-scaled `<canvas>` plus/star field (`#9C4FAE` / `#843E96`). On laptop/desktop, a soft purple radial glow follows the cursor and nearby marks brighten subtly behind completely stationary content. On touch devices, a gentle ambient glow drifts behind fixed content without interfering with scroll or tap. Includes a pure CSS SVG fallback if canvas/JS fails.
+- **Zero movement on text boxes:** Every header, hero heading, search panel, input, chip, explanation card, result card, filter control, active-filter chip, detail panel, bottom sheet, empty state, and footer remains fixed in place (`transform: none`). Hover and focus feedback uses colour, border, background tint, and shadow only.
 - **Opacity-only transitions & micro-interactions:** Results, filter updates, active filter chips, mobile filter sheet, and laptop detail panel fade in/out using `opacity` only (no sliding, lifting, scaling, or stagger translation). Loading skeletons shimmer internally inside fixed-height boxes. Copy feedback swaps the icon to a check mark and displays a non-reflowing `"Copied"` badge so button and card dimensions never change.
 - **Reduced motion & safety:** Zero pulsing/infinite status animations; all decorative background motion and opacity transitions disable cleanly under `prefers-reduced-motion: reduce`.
 
@@ -54,14 +54,13 @@ A fast, accessible, zero-framework company search web application built for the 
 
 ## Search examples
 
-Try these queries (or tap the example chips on the start screen):
-
 | Query | What it demonstrates | Expected result |
 |---|---|---|
 | `U16488TG1997PTC100685` | Exact CIN (also works with spaces/hyphens) | 1 row (`Number match`) |
 | `U16488TG1997PTC100686` | Unknown full CIN (no fuzzy guessing) | 0 rows, `No company has this number.` |
 | `101370` | Partial number match | 1 row: Kaveriya Trading, Maharashtra |
 | `2023PTC` | Partial number match | 14 rows |
+| `Everline Healthcare` | Exact core name lookup | 1 row: Everline Healthcare Private Limited |
 | `Manthan Steels` | Match strength beats status | 2 rows: Everline Healthcare (Amalgamated, former name) ranked first |
 | `Harbourly Electricals Limited` | Former-name suffix ranking | 7 rows: Gujarat exact, Rajasthan suffix-differs, then Yashodeep Foods (`Exact former name`) |
 | `Jaldhara Healthcare Pvt Ltd` | Suffix normalization (`pvt`/`ltd`) | 5 rows: 3 current, then 2 former |
@@ -77,7 +76,7 @@ Try these queries (or tap the example chips on the start screen):
 
 ---
 
-## Automated tests
+## Automated tests & QA
 
 All search logic lives in the DOM-free module [search.js](search.js) and is verified by [tests/search.test.mjs](tests/search.test.mjs) (requires Node.js 18+; tested on Node `v24.21.0`).
 
@@ -85,11 +84,9 @@ All search logic lives in the DOM-free module [search.js](search.js) and is veri
 node tests/search.test.mjs
 ```
 
-**Latest run: 28/28 passed (0 failed)**
-- **20/20** acceptance tests from [plan.md](plan.md) (`T01`–`T20`)
-- **8/8** data integrity and edge-case tests (`DATA`, `E01`–`E07`)
-- Syntax checks (`node --check search.js`, `node --check app.js`): **passed**
-- Headless browser checks (`node scripts/capture-screenshots.mjs`): **0 console errors, 0 page errors, 0 horizontal overflow**
+- **Unit & acceptance tests:** **28/28 passed** (20/20 acceptance tests `T01`–`T20` from [plan.md](plan.md) + 8 data/edge tests `DATA`, `E01`–`E07`).
+- **Syntax checks:** `node --check search.js` and `node --check app.js` passed.
+- **Browser checks (`node scripts/capture-screenshots.mjs`):** **0 console errors, 0 page errors, 0 horizontal overflow** across `320×640`, `360×800`, `390×844`, `1024×768`, and `1440×900`; copy feedback leaves button (`44×44px`) and card height unchanged; `prefers-reduced-motion: reduce` disables glow, transforms, and transitions.
 
 ---
 
@@ -156,7 +153,7 @@ npx --yes serve . -l 8000
 
 Then open `http://localhost:8000`.
 
-### Capture screenshots & animation checks
+### Capture screenshots & automated browser checks
 
 Requires Chrome or Edge installed locally (uses Node 24 built-in WebSocket/CDP, zero extra packages):
 
@@ -166,30 +163,22 @@ node scripts/capture-screenshots.mjs
 
 ---
 
-## Deploy
+## Deployment
 
-### Vercel (recommended)
-1. Push the repository to `https://github.com/divyanshgangurde/filesureassignment`.
-2. In the [Vercel dashboard](https://vercel.com/new), click **Add New → Project** and import **`divyanshgangurde/filesureassignment`**.
-3. Configure:
-   - **Framework Preset:** `Other`
-   - **Root Directory:** `./`
-   - **Build Command:** *(leave empty)*
-   - **Output Directory:** `.` *(leave empty / root)*
-4. Click **Deploy**.
-5. Once live, replace the **Live demo** line at the top of this README with the deployed `.vercel.app` URL.
+Deployed directly from `main` via **Vercel** with no build step:
+- **Framework Preset:** `Other`
+- **Root Directory:** `./`
+- **Build Command:** *(empty)*
+- **Output Directory:** `.` *(root)*
+- **Live URL:** [https://filesureassignment.vercel.app/](https://filesureassignment.vercel.app/)
 
-### GitHub Pages (alternative)
-1. Open repository **Settings → Pages**.
-2. Set **Source** to **Deploy from a branch**.
-3. Choose branch **`main`** and folder **`/ (root)`**, then click **Save**.
-4. Ensure `companies.csv` stays alongside `index.html`, `styles.css`, `search.js`, and `app.js`.
+Any push to `origin/main` triggers an automatic Vercel redeployment.
 
 ---
 
 ## AI chat logs requirement
 
-Full, unedited AI chat transcripts used during design, implementation, testing, and review belong in [`ai-chats/`](ai-chats/). See [ai-chats/README.md](ai-chats/README.md) for details.
+Full, unedited AI chat transcripts from **Claude**, **Antigravity**, and **Muse** must be placed in [`ai-chats/`](ai-chats/) before final submission. See [ai-chats/README.md](ai-chats/README.md).
 
 ---
 
@@ -207,17 +196,17 @@ Full, unedited AI chat transcripts used during design, implementation, testing, 
 ```text
 .
 ├── index.html                    # Semantic HTML shell, header, hero canvas/sticky bar, filters, detail view, footer
-├── styles.css                    # :root tokens (#9C4FAE/#843E96), gradient/glow/plus styles, responsive layout, animations
+├── styles.css                    # :root tokens (#9C4FAE/#843E96), hero background glow/plus styles, opacity transitions
 ├── search.js                     # Pure DOM-free search engine (CSV parser, cleaning, tiers 1–10, close spelling, facets)
-├── app.js                        # UI controller (hero canvas/parallax, fetch/retry, shimmer, highlighting, sheets/panel, a11y)
+├── app.js                        # UI controller (hero canvas, fetch/retry, shimmer, highlighting, sheets/panel, a11y)
 ├── companies.csv                 # 600 sample companies (unchanged)
 ├── tests/
 │   └── search.test.mjs           # 28 automated tests (20 acceptance + 8 data/edge cases)
 ├── scripts/
-│   └── capture-screenshots.mjs   # Headless Chromium (CDP) screenshot, hover, reduced-motion, and overflow checker
+│   └── capture-screenshots.mjs   # Headless Chromium (CDP) screenshot, movement, reduced-motion, and overflow checker
 ├── screenshots/                  # Verified phone and laptop PNG captures
 ├── ai-chats/
-│   └── README.md                 # Note for full unedited AI chat logs
+│   └── README.md                 # Note for full unedited Claude, Antigravity, and Muse chat logs
 ├── package.json                  # Zero-dependency ESM manifest for npm test
 ├── plan.md                       # Functional specification and acceptance tests
 ├── design.md                     # Visual, voice, motion, and accessibility specification

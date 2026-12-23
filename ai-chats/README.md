@@ -1,7 +1,7 @@
 # AI Chats
 
-Full, unedited AI chat transcripts used while designing, building, testing, and reviewing this prototype will be added to this folder.
+Full, unedited AI chat transcripts from **Claude**, **Antigravity**, and **Muse** used while designing, building, testing, reviewing, and finalizing this project will be added to this folder before submission.
 
-## Planned contents
-- Original full conversation exports (no edits, redactions of requirements, or summaries replacing raw logs).
-- Kept separate from application code so reviewers can trace design decisions, prompt changes, and test verification directly.
+## Notes
+- Only authentic, complete, unedited exports will be placed here.
+- No chat transcripts are fabricated or summarized in place of the original logs.
